@@ -1,0 +1,12 @@
+package com.omfgtv.docs.common;
+
+public enum ErrorCode {
+	VALIDATION_ERROR,
+	UNAUTHORIZED,
+	FORBIDDEN,
+	NOT_FOUND,
+	CONFLICT,
+	PAYLOAD_TOO_LARGE,
+	UNSUPPORTED_MEDIA_TYPE,
+	INTERNAL_ERROR
+}

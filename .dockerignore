@@ -1,0 +1,10 @@
+.git
+.gradle
+build
+.idea
+.env
+web/node_modules
+web/dist
+android
+HELP.md
+*.iml
