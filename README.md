@@ -28,6 +28,13 @@ docker compose up --build
 
 Откройте http://localhost:8080, зарегистрируйтесь email и паролем (минимум 8 символов) и загрузите документ.
 
+Если сборка падает на `npm install` / `ETIMEDOUT`, в `.env` укажите зеркало npm и пересоберите:
+
+```bash
+NPM_REGISTRY=https://registry.npmmirror.com
+docker compose up --build -d
+```
+
 Остановка:
 
 ```bash
@@ -48,6 +55,7 @@ docker compose down
 | `MINIO_BUCKET` | Имя приватного bucket, по умолчанию `docs` |
 | `APP_PORT` | Порт на хосте, по умолчанию `8080` |
 | `SESSION_COOKIE_SECURE` | `true`, если приложение доступно по HTTPS |
+| `NPM_REGISTRY` | Реестр npm для сборки образа, по умолчанию `https://registry.npmjs.org` |
 
 Внутри контейнера приложения также используются:
 
