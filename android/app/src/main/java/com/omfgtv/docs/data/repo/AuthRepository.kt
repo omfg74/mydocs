@@ -52,10 +52,14 @@ class AuthRepository(
         try {
             api.logout()
         } finally {
-            cookieJar.clear()
-            documentDao.deleteAll()
-            fileStore.deleteAll()
+            clearLocal()
         }
+    }
+
+    suspend fun clearLocal() {
+        cookieJar.clear()
+        documentDao.deleteAll()
+        fileStore.deleteAll()
     }
 }
 

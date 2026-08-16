@@ -6,9 +6,11 @@ import androidx.room.Room
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.google.gson.Gson
+import com.omfgtv.docs.data.api.BaseUrlInterceptor
 import com.omfgtv.docs.data.api.CsrfInterceptor
 import com.omfgtv.docs.data.api.DocsApi
 import com.omfgtv.docs.data.api.PersistentCookieJar
+import com.omfgtv.docs.data.api.ServerSettings
 import com.omfgtv.docs.data.cache.FileStore
 import com.omfgtv.docs.data.db.AppDatabase
 import com.omfgtv.docs.data.repo.AuthRepository
@@ -31,6 +33,7 @@ class DocsApp : Application() {
 
 class AppContainer(context: Context) {
     private val gson = Gson()
+    val serverSettings = ServerSettings(context)
     private val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
     private val prefs = EncryptedSharedPreferences.create(
         context,
@@ -42,6 +45,7 @@ class AppContainer(context: Context) {
     val cookieJar = PersistentCookieJar(prefs)
     private val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .addInterceptor(BaseUrlInterceptor { serverSettings.httpUrl() })
         .addInterceptor(CsrfInterceptor(cookieJar))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
@@ -52,7 +56,7 @@ class AppContainer(context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
     private val api = Retrofit.Builder()
-        .baseUrl(BuildConfig.BASE_URL)
+        .baseUrl("http://docs.invalid/")
         .client(client)
         .addConverterFactory(GsonConverterFactory.create(gson))
         .build()

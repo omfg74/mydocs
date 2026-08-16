@@ -2,6 +2,7 @@ package com.omfgtv.docs.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omfgtv.docs.data.api.ServerSettings
 import com.omfgtv.docs.data.api.UserDto
 import com.omfgtv.docs.data.repo.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,12 +15,14 @@ data class AuthUiState(
     val user: UserDto? = null,
     val email: String = "",
     val password: String = "",
+    val serverUrl: String = "",
     val error: String? = null,
     val busy: Boolean = false,
 )
 
 class AuthViewModel(
     private val authRepository: AuthRepository,
+    private val serverSettings: ServerSettings,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state
@@ -27,7 +30,13 @@ class AuthViewModel(
     init {
         viewModelScope.launch {
             val user = runCatching { authRepository.me() }.getOrNull()
-            _state.update { it.copy(ready = true, user = user) }
+            _state.update {
+                it.copy(
+                    ready = true,
+                    user = user,
+                    serverUrl = serverSettings.currentUrl().trimEnd('/'),
+                )
+            }
         }
     }
 
@@ -46,7 +55,23 @@ class AuthViewModel(
     fun logout() {
         viewModelScope.launch {
             authRepository.logout()
-            _state.update { AuthUiState(ready = true) }
+            _state.update {
+                AuthUiState(
+                    ready = true,
+                    serverUrl = serverSettings.currentUrl().trimEnd('/'),
+                )
+            }
+        }
+    }
+
+    fun onServerChanged() {
+        _state.update {
+            it.copy(
+                user = null,
+                ready = true,
+                error = null,
+                serverUrl = serverSettings.currentUrl().trimEnd('/'),
+            )
         }
     }
 

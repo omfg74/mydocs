@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.omfgtv.docs.AppContainer
@@ -24,21 +25,27 @@ import com.omfgtv.docs.ui.detail.DocumentDetailScreen
 import com.omfgtv.docs.ui.detail.DocumentDetailViewModel
 import com.omfgtv.docs.ui.list.DocumentListScreen
 import com.omfgtv.docs.ui.list.DocumentListViewModel
+import com.omfgtv.docs.ui.settings.SettingsScreen
+import com.omfgtv.docs.ui.settings.SettingsViewModel
 
 @Composable
 fun DocsNav(container: AppContainer) {
     val navController = rememberNavController()
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val authViewModel: AuthViewModel = viewModel(factory = AppViewModelFactory(container))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     var register by remember { mutableStateOf(false) }
 
-    LaunchedEffect(authState.ready, authState.user) {
+    LaunchedEffect(authState.ready, authState.user, currentRoute) {
         if (!authState.ready) return@LaunchedEffect
         if (authState.user == null) {
-            navController.navigate("auth") {
-                popUpTo(0)
+            if (currentRoute == "settings") return@LaunchedEffect
+            if (currentRoute != "auth") {
+                navController.navigate("auth") {
+                    popUpTo(0)
+                }
             }
-        } else if (navController.currentDestination?.route == "auth" || navController.currentDestination == null) {
+        } else if (currentRoute == "auth" || currentRoute == "splash" || currentRoute == null) {
             navController.navigate("list") {
                 popUpTo(0)
             }
@@ -56,6 +63,7 @@ fun DocsNav(container: AppContainer) {
                     onPassword = authViewModel::onPassword,
                     onSubmit = { if (register) authViewModel.register() else authViewModel.login() },
                     onToggle = { register = !register },
+                    onSettings = { navController.navigate("settings") },
                 )
             }
             composable("list") {
@@ -76,6 +84,22 @@ fun DocsNav(container: AppContainer) {
                             authViewModel.logout()
                         }
                     },
+                    onSettings = { navController.navigate("settings") },
+                )
+            }
+            composable("settings") {
+                val settingsViewModel: SettingsViewModel = viewModel(factory = AppViewModelFactory(container))
+                val state by settingsViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(state.sessionCleared) {
+                    if (state.sessionCleared) {
+                        authViewModel.onServerChanged()
+                    }
+                }
+                SettingsScreen(
+                    state = state,
+                    onUrl = settingsViewModel::onUrl,
+                    onSave = settingsViewModel::save,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("add") {

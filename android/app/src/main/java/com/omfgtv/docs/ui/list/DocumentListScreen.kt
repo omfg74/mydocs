@@ -11,9 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,12 +41,18 @@ fun DocumentListScreen(
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
     onLogout: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Документы") },
-                actions = { TextButton(onClick = onLogout) { Text("Выйти") } },
+                actions = {
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "Настройки")
+                    }
+                    TextButton(onClick = onLogout) { Text("Выйти") }
+                },
             )
         },
         floatingActionButton = {

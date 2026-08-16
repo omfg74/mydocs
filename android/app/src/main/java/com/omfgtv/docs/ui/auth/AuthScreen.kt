@@ -25,6 +25,7 @@ fun AuthScreen(
     onPassword: (String) -> Unit,
     onSubmit: () -> Unit,
     onToggle: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -61,6 +62,12 @@ fun AuthScreen(
         }
         TextButton(onClick = onToggle) {
             Text(if (isRegister) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться")
+        }
+        TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+            Text("Адрес сервера")
+        }
+        if (state.serverUrl.isNotBlank()) {
+            Text(state.serverUrl, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
