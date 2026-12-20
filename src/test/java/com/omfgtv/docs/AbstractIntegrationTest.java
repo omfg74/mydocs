@@ -20,7 +20,8 @@ public abstract class AbstractIntegrationTest {
 
 	@Container
 	static final MinIOContainer MINIO = new MinIOContainer(
-			DockerImageName.parse("pgsty/silo:RELEASE.2026-12-16T00-00-00Z").asCompatibleSubstituteFor("minio/minio"));
+			DockerImageName.parse("pgsty/silo:distroless@sha256:48f08ae4e9e666cd609b71261c87d339b7f7b05ca9678296f5e19f954cc03cbb")
+					.asCompatibleSubstituteFor("minio/minio"));
 
 	@DynamicPropertySource
 	static void registerProperties(DynamicPropertyRegistry registry) {
