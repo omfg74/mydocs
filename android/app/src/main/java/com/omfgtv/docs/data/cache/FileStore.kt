@@ -33,6 +33,15 @@ class FileStore(context: Context) {
     fun deleteAll() {
         documentsDir.deleteRecursively()
         documentsDir.mkdirs()
+        shareDir.deleteRecursively()
+        shareDir.mkdirs()
+        cameraDir.deleteRecursively()
+        cameraDir.mkdirs()
+    }
+
+    fun clearShare() {
+        shareDir.deleteRecursively()
+        shareDir.mkdirs()
     }
 
     fun copyToShare(source: File): File {

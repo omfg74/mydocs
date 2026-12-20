@@ -13,6 +13,7 @@ class ServerSettingsTest {
     fun normalizesHostPortAndScheme() {
         assertEquals("http://192.168.1.20:8080/", ServerSettings.normalize("192.168.1.20:8080"))
         assertEquals("https://docs.example.com/", ServerSettings.normalize("https://docs.example.com"))
+        assertEquals("https://docs.example.com/", ServerSettings.normalize("docs.example.com"))
         assertEquals("http://10.0.2.2:18080/", ServerSettings.normalize("http://10.0.2.2:18080/"))
     }
 

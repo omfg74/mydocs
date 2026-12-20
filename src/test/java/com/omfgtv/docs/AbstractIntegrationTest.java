@@ -8,6 +8,7 @@ import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers(disabledWithoutDocker = true)
@@ -18,7 +19,8 @@ public abstract class AbstractIntegrationTest {
 	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
 	@Container
-	static final MinIOContainer MINIO = new MinIOContainer("minio/minio:RELEASE.2024-12-18T13-15-44Z");
+	static final MinIOContainer MINIO = new MinIOContainer(
+			DockerImageName.parse("pgsty/silo:RELEASE.2026-12-16T00-00-00Z").asCompatibleSubstituteFor("minio/minio"));
 
 	@DynamicPropertySource
 	static void registerProperties(DynamicPropertyRegistry registry) {
@@ -26,5 +28,6 @@ public abstract class AbstractIntegrationTest {
 		registry.add("docs.storage.access-key", MINIO::getUserName);
 		registry.add("docs.storage.secret-key", MINIO::getPassword);
 		registry.add("docs.storage.bucket", () -> "docs-test");
+		registry.add("docs.auth.registration-enabled", () -> "true");
 	}
 }

@@ -29,13 +29,22 @@ class ServerSettings(context: Context) {
 
         fun defaultUrl(): String = normalize(BuildConfig.BASE_URL)
 
+        fun defaultScheme(rawHost: String): String {
+            val host = rawHost.substringBefore('/').substringBefore(':').lowercase()
+            val local = host == "localhost" ||
+                host == "10.0.2.2" ||
+                host.endsWith(".local") ||
+                host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))
+            return if (local) "http" else "https"
+        }
+
         fun normalize(raw: String): String {
             var value = raw.trim()
             require(value.isNotEmpty()) { "Укажите адрес сервера" }
             if (!value.startsWith("http://", ignoreCase = true) &&
                 !value.startsWith("https://", ignoreCase = true)
             ) {
-                value = "http://$value"
+                value = defaultScheme(value) + "://" + value
             }
             val parsed = value.toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Некорректный адрес сервера")

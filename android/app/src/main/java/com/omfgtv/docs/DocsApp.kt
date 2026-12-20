@@ -13,6 +13,7 @@ import com.omfgtv.docs.data.api.PersistentCookieJar
 import com.omfgtv.docs.data.api.ServerSettings
 import com.omfgtv.docs.data.cache.FileStore
 import com.omfgtv.docs.data.db.AppDatabase
+import com.omfgtv.docs.BuildConfig
 import com.omfgtv.docs.data.repo.AuthRepository
 import com.omfgtv.docs.data.repo.DocumentRepository
 import okhttp3.OkHttpClient
@@ -49,7 +50,11 @@ class AppContainer(context: Context) {
         .addInterceptor(CsrfInterceptor(cookieJar))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = if (BuildConfig.DEBUG) {
+                    HttpLoggingInterceptor.Level.BASIC
+                } else {
+                    HttpLoggingInterceptor.Level.NONE
+                }
             },
         )
         .connectTimeout(30, TimeUnit.SECONDS)

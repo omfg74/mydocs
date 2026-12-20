@@ -119,6 +119,7 @@ class DocumentRepository(
     }
 
     suspend fun shareFiles(files: List<DocumentFileEntity>): List<File> {
+        fileStore.clearShare()
         return files.map { ensureFile(it) }.map(fileStore::copyToShare)
     }
 }

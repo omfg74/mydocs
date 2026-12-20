@@ -9,9 +9,13 @@ public interface StorageService {
 
 	void put(String key, InputStream content, long sizeBytes, String contentType);
 
+	void put(String key, byte[] content, String contentType);
+
 	InputStream get(String key);
 
 	void delete(String key);
 
 	void deleteAll(Collection<String> keys);
+
+	void deleteAllQuietly(Collection<String> keys);
 }

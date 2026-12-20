@@ -1,5 +1,6 @@
 package com.omfgtv.docs.storage;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
 
@@ -20,7 +21,9 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.PublicAccessBlockConfiguration;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutPublicAccessBlockRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @Service
@@ -46,23 +49,33 @@ public class MinioStorageService implements StorageService {
 		} catch (S3Exception ex) {
 			if (ex.statusCode() == 404) {
 				s3Client.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
-				return;
+			} else {
+				throw ex;
 			}
-			throw ex;
 		}
+		blockPublicAccess(bucket);
 	}
 
 	@Override
 	public void put(String key, InputStream content, long sizeBytes, String contentType) {
+		try {
+			put(key, content.readAllBytes(), contentType);
+		} catch (IOException ex) {
+			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file");
+		}
+	}
+
+	@Override
+	public void put(String key, byte[] content, String contentType) {
 		try {
 			s3Client.putObject(
 					PutObjectRequest.builder()
 							.bucket(properties.bucket())
 							.key(key)
 							.contentType(contentType)
-							.contentLength(sizeBytes)
+							.contentLength((long) content.length)
 							.build(),
-					RequestBody.fromInputStream(content, sizeBytes));
+					RequestBody.fromBytes(content));
 		} catch (S3Exception ex) {
 			log.error("Failed to store object {}", key, ex);
 			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file");
@@ -103,6 +116,13 @@ public class MinioStorageService implements StorageService {
 	@Override
 	public void deleteAll(Collection<String> keys) {
 		for (String key : keys) {
+			delete(key);
+		}
+	}
+
+	@Override
+	public void deleteAllQuietly(Collection<String> keys) {
+		for (String key : keys) {
 			try {
 				s3Client.deleteObject(DeleteObjectRequest.builder()
 						.bucket(properties.bucket())
@@ -111,6 +131,22 @@ public class MinioStorageService implements StorageService {
 			} catch (S3Exception ex) {
 				log.warn("Failed to delete object {} during cleanup", key, ex);
 			}
+		}
+	}
+
+	private void blockPublicAccess(String bucket) {
+		try {
+			s3Client.putPublicAccessBlock(PutPublicAccessBlockRequest.builder()
+					.bucket(bucket)
+					.publicAccessBlockConfiguration(PublicAccessBlockConfiguration.builder()
+							.blockPublicAcls(true)
+							.ignorePublicAcls(true)
+							.blockPublicPolicy(true)
+							.restrictPublicBuckets(true)
+							.build())
+					.build());
+		} catch (S3Exception ex) {
+			log.warn("Could not enforce private bucket access for {}", bucket);
 		}
 	}
 }

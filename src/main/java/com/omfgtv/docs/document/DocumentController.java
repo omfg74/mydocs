@@ -72,6 +72,9 @@ public class DocumentController {
 				.contentType(MediaType.parseMediaType(file.getContentType()))
 				.contentLength(file.getSizeBytes())
 				.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+				.header(HttpHeaders.CACHE_CONTROL, "no-store, private")
+				.header("X-Content-Type-Options", "nosniff")
+				.header("Content-Security-Policy", "default-src 'none'; sandbox")
 				.body(new InputStreamResource(stream));
 	}
 

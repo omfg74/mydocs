@@ -1,6 +1,9 @@
 package com.omfgtv.docs.document;
 
-import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +53,7 @@ public class DocumentService {
 				query == null ? "" : query.trim(),
 				PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt")));
 		List<UUID> ids = result.getContent().stream().map(Document::getId).toList();
-		List<Document> withFiles = ids.isEmpty() ? List.of() : documentRepository.findWithFilesByIdIn(ids);
+		List<Document> withFiles = ids.isEmpty() ? List.of() : documentRepository.findWithFilesByIdInAndUser_Id(ids, userId);
 		List<DocumentDtos.DocumentResponse> content = result.getContent().stream()
 				.map(document -> withFiles.stream()
 						.filter(item -> item.getId().equals(document.getId()))
@@ -103,21 +106,22 @@ public class DocumentService {
 		try {
 			int order = 0;
 			for (MultipartFile file : incoming) {
-				prepared.add(prepare(userId, documentId, file, order++));
-			}
-			for (PreparedFile item : prepared) {
-				storageService.put(
-						item.storageKey(),
-						new ByteArrayInputStream(item.bytes()),
-						item.bytes().length,
-						item.contentType());
+				PreparedFile item = prepare(userId, documentId, file, order++);
+				prepared.add(item);
+				try {
+					storageService.put(item.storageKey(), Files.readAllBytes(item.tempFile()), item.contentType());
+				} catch (IOException ex) {
+					throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read uploaded file");
+				}
 				uploadedKeys.add(item.storageKey());
 			}
 			Document saved = saveDocument(user, documentId, normalizedTitle, prepared);
 			return toResponse(saved);
 		} catch (RuntimeException ex) {
-			storageService.deleteAll(uploadedKeys);
+			storageService.deleteAllQuietly(uploadedKeys);
 			throw ex;
+		} finally {
+			prepared.forEach(item -> deleteQuietly(item.tempFile()));
 		}
 	}
 
@@ -131,7 +135,7 @@ public class DocumentService {
 			file.setId(item.id());
 			file.setOriginalFilename(item.originalFilename());
 			file.setContentType(item.contentType());
-			file.setSizeBytes(item.bytes().length);
+			file.setSizeBytes(item.sizeBytes());
 			file.setStorageKey(item.storageKey());
 			file.setSortOrder(item.sortOrder());
 			document.addFile(file);
@@ -154,20 +158,57 @@ public class DocumentService {
 		if (size > uploadProperties.maxFileSizeBytes()) {
 			throw new ApiException(ErrorCode.PAYLOAD_TOO_LARGE, HttpStatus.PAYLOAD_TOO_LARGE, "File is too large");
 		}
-		byte[] bytes;
+		Path tempFile;
 		try {
-			bytes = file.getBytes();
+			tempFile = Files.createTempFile("docs-upload-", ".bin");
+			file.transferTo(tempFile);
+			size = Files.size(tempFile);
 		} catch (Exception ex) {
 			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read uploaded file");
 		}
-		if (bytes.length < 12) {
-			throw new ApiException(ErrorCode.UNSUPPORTED_MEDIA_TYPE, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "File is too small or invalid");
+		if (size <= 0) {
+			deleteQuietly(tempFile);
+			throw new ApiException(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Empty files are not allowed");
 		}
-		String originalFilename = sanitizeFilename(file.getOriginalFilename());
-		FileTypeDetector.DetectedType type = FileTypeDetector.detect(bytes, originalFilename);
-		UUID fileId = UUID.randomUUID();
-		String storageKey = userId + "/" + documentId + "/" + fileId + "." + type.extension();
-		return new PreparedFile(fileId, originalFilename, type.contentType(), storageKey, sortOrder, bytes);
+		if (size > uploadProperties.maxFileSizeBytes()) {
+			deleteQuietly(tempFile);
+			throw new ApiException(ErrorCode.PAYLOAD_TOO_LARGE, HttpStatus.PAYLOAD_TOO_LARGE, "File is too large");
+		}
+		try {
+			byte[] header;
+			try (InputStream input = Files.newInputStream(tempFile)) {
+				header = input.readNBytes(16);
+			}
+			if (header.length < 12) {
+				throw new ApiException(ErrorCode.UNSUPPORTED_MEDIA_TYPE, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "File is too small or invalid");
+			}
+			String originalFilename = sanitizeFilename(file.getOriginalFilename());
+			FileTypeDetector.DetectedType type = FileTypeDetector.detect(header, originalFilename);
+			UUID fileId = UUID.randomUUID();
+			String storageKey = userId + "/" + documentId + "/" + fileId + "." + type.extension();
+			return new PreparedFile(
+					fileId,
+					originalFilename,
+					type.contentType(),
+					storageKey,
+					sortOrder,
+					size,
+					tempFile);
+		} catch (RuntimeException ex) {
+			deleteQuietly(tempFile);
+			throw ex;
+		} catch (IOException ex) {
+			deleteQuietly(tempFile);
+			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read uploaded file");
+		}
+	}
+
+	private static void deleteQuietly(Path path) {
+		try {
+			Files.deleteIfExists(path);
+		} catch (IOException ignored) {
+			path.toFile().deleteOnExit();
+		}
 	}
 
 	private Document requireOwned(UUID userId, UUID documentId) {
@@ -231,7 +272,8 @@ public class DocumentService {
 			String contentType,
 			String storageKey,
 			int sortOrder,
-			byte[] bytes
+			long sizeBytes,
+			Path tempFile
 	) {
 	}
 }

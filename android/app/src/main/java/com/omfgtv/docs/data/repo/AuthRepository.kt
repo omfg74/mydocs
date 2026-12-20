@@ -21,6 +21,14 @@ class AuthRepository(
         api.csrf()
     }
 
+    suspend fun registrationOpen(): Boolean {
+        return try {
+            api.registration().open
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun me(): UserDto? {
         return try {
             ensureCsrf()

@@ -10,6 +10,10 @@ data class AuthRequest(
     val password: String,
 )
 
+data class RegistrationStatusDto(
+    val open: Boolean,
+)
+
 data class DocumentFileDto(
     val id: String,
     val originalFilename: String,

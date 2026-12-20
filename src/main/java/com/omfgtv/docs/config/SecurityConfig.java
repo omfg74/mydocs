@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -12,8 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -26,6 +29,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -42,7 +46,7 @@ public class SecurityConfig {
 
 	@Bean
 	PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
+		return new BCryptPasswordEncoder(12);
 	}
 
 	@Bean
@@ -51,8 +55,15 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	CsrfTokenRepository csrfTokenRepository() {
-		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+	CsrfTokenRepository csrfTokenRepository(
+			@Value("${server.servlet.session.cookie.secure:false}") boolean secureCookie
+	) {
+		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		repository.setCookieCustomizer(cookie -> cookie
+				.sameSite("Lax")
+				.secure(secureCookie)
+				.path("/"));
+		return repository;
 	}
 
 	@Bean
@@ -73,11 +84,27 @@ public class SecurityConfig {
 				.csrf(csrf -> csrf
 						.csrfTokenRepository(csrfTokenRepository)
 						.csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+				.headers(headers -> headers
+						.contentTypeOptions(Customizer.withDefaults())
+						.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
+						.referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+						.permissionsPolicyHeader(permissions -> permissions.policy("camera=(), microphone=(), geolocation=()"))
+						.contentSecurityPolicy(csp -> csp.policyDirectives(
+								"default-src 'self'; "
+										+ "script-src 'self'; "
+										+ "style-src 'self'; "
+										+ "img-src 'self' blob: data:; "
+										+ "frame-src 'self'; "
+										+ "object-src 'none'; "
+										+ "base-uri 'self'; "
+										+ "form-action 'self'; "
+										+ "frame-ancestors 'none'")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(
 								"/api/v1/auth/register",
 								"/api/v1/auth/login",
 								"/api/v1/auth/csrf",
+								"/api/v1/auth/registration",
 								"/actuator/health",
 								"/actuator/health/**"
 						).permitAll()
@@ -89,10 +116,11 @@ public class SecurityConfig {
 								"/login",
 								"/register",
 								"/documents",
-								"/documents/**"
+								"/documents/**",
+								"/error"
 						).permitAll()
 						.requestMatchers("/api/**").authenticated()
-						.anyRequest().permitAll())
+						.anyRequest().denyAll())
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint((request, response, ex) -> writeApiError(
 								request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication required"))

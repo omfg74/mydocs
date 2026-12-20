@@ -25,5 +25,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 	Optional<Document> findWithFilesByIdAndUser_Id(UUID id, UUID userId);
 
 	@EntityGraph(attributePaths = "files")
-	List<Document> findWithFilesByIdIn(Collection<UUID> ids);
+	@Query("select d from Document d where d.id in :ids and d.user.id = :userId")
+	List<Document> findWithFilesByIdInAndUser_Id(@Param("ids") Collection<UUID> ids, @Param("userId") UUID userId);
 }

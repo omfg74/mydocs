@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
@@ -12,7 +12,20 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(mode === "register");
   const isRegister = mode === "register";
+
+  useEffect(() => {
+    void api
+      .registration()
+      .then((status) => {
+        setRegistrationOpen(status.open);
+        if (mode === "register" && !status.open) {
+          navigate("/login", { replace: true });
+        }
+      })
+      .catch(() => setRegistrationOpen(false));
+  }, [mode, navigate]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -49,22 +62,27 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <input
             type="password"
             autoComplete={isRegister ? "new-password" : "current-password"}
-            minLength={isRegister ? 8 : undefined}
+            minLength={isRegister ? 12 : undefined}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
           />
         </label>
+        {isRegister ? <p className="muted">Минимум 12 символов.</p> : null}
         {error ? <p className="error">{error}</p> : null}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? "Подождите…" : isRegister ? "Создать аккаунт" : "Войти"}
         </button>
-        <p className="muted">
-          {isRegister ? "Уже есть аккаунт? " : "Нет аккаунта? "}
-          <Link to={isRegister ? "/login" : "/register"}>
-            {isRegister ? "Войти" : "Зарегистрироваться"}
-          </Link>
-        </p>
+        {registrationOpen ? (
+          <p className="muted">
+            {isRegister ? "Уже есть аккаунт? " : "Нет аккаунта? "}
+            <Link to={isRegister ? "/login" : "/register"}>
+              {isRegister ? "Войти" : "Зарегистрироваться"}
+            </Link>
+          </p>
+        ) : (
+          <p className="muted">Регистрация закрыта. Войдите существующим аккаунтом.</p>
+        )}
       </form>
     </main>
   );

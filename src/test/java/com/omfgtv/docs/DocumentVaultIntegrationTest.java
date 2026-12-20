@@ -55,7 +55,7 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void registerLoginUploadSearchDownloadAndHideFromOtherUser() throws Exception {
 		csrf();
-		JsonNode alice = register("alice@example.com", "password123");
+		JsonNode alice = register("alice@example.com", "password1234");
 		assertThat(alice.get("email").asText()).isEqualTo("alice@example.com");
 		assertThat(me().get("email").asText()).isEqualTo("alice@example.com");
 
@@ -75,7 +75,7 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 
 		HttpClient bobClient = newClient();
 		csrf(bobClient);
-		register(bobClient, "bob@example.com", "password123");
+		register(bobClient, "bob@example.com", "password1234");
 		assertThat(httpStatus(bobClient, "GET", "/api/v1/documents/" + documentId)).isEqualTo(404);
 		assertThat(httpStatus(bobClient, "GET", "/api/v1/documents/" + documentId + "/files/" + fileId)).isEqualTo(404);
 
@@ -86,15 +86,16 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 	@Test
 	void rejectsDuplicateEmailAndInvalidFileType() throws Exception {
 		csrf();
-		register("same@example.com", "password123");
+		register("same@example.com", "password1234");
+		csrf();
 		HttpResponse<String> duplicate = sendJson(client, "POST", "/api/v1/auth/register", """
-				{"email":"same@example.com","password":"password123"}
+				{"email":"same@example.com","password":"password1234"}
 				""");
 		assertThat(duplicate.statusCode()).isEqualTo(409);
 
 		HttpClient other = newClient();
 		csrf(other);
-		register(other, "files@example.com", "password123");
+		register(other, "files@example.com", "password1234");
 		HttpResponse<String> invalid = multipart(other, "Notes", "notes.txt", "not-a-real-file-content".getBytes(), "text/plain");
 		assertThat(invalid.statusCode()).isEqualTo(415);
 	}
@@ -105,9 +106,33 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 		mockMvc.perform(post("/api/v1/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"email":"nobody@example.com","password":"password123"}
+								{"email":"nobody@example.com","password":"password1234"}
 								"""))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void rejectsShortPasswordAndSetsSecurityHeaders() throws Exception {
+		csrf();
+		HttpResponse<String> shortPassword = sendJson(client, "POST", "/api/v1/auth/register", """
+				{"email":"short@example.com","password":"short-pass"}
+				""");
+		assertThat(shortPassword.statusCode()).isEqualTo(400);
+
+		mockMvc.perform(get("/api/v1/auth/csrf"))
+				.andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+						.string("X-Content-Type-Options", "nosniff"))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+						.string("X-Frame-Options", "SAMEORIGIN"))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+						.exists("Content-Security-Policy"));
+
+		HttpResponse<String> registration = client.send(
+				HttpRequest.newBuilder(url("/api/v1/auth/registration")).GET().build(),
+				HttpResponse.BodyHandlers.ofString());
+		assertThat(registration.statusCode()).isEqualTo(200);
+		assertThat(objectMapper.readTree(registration.body()).get("open").asBoolean()).isTrue();
 	}
 
 	private HttpClient newClient() {
@@ -131,6 +156,7 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 				{"email":"%s","password":"%s"}
 				""".formatted(email, password));
 		assertThat(response.statusCode()).isEqualTo(201);
+		csrf(httpClient);
 		return objectMapper.readTree(response.body());
 	}
 

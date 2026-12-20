@@ -98,6 +98,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   csrf: () => request<{ headerName: string; cookieName: string }>("/api/v1/auth/csrf"),
+  registration: () => request<{ open: boolean }>("/api/v1/auth/registration"),
   me: () => request<User>("/api/v1/auth/me"),
   register: (email: string, password: string) =>
     request<User>("/api/v1/auth/register", {

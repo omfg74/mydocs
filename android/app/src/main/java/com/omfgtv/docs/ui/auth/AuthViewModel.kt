@@ -18,6 +18,7 @@ data class AuthUiState(
     val serverUrl: String = "",
     val error: String? = null,
     val busy: Boolean = false,
+    val registrationOpen: Boolean = false,
 )
 
 class AuthViewModel(
@@ -30,11 +31,13 @@ class AuthViewModel(
     init {
         viewModelScope.launch {
             val user = runCatching { authRepository.me() }.getOrNull()
+            val registrationOpen = authRepository.registrationOpen()
             _state.update {
                 it.copy(
                     ready = true,
                     user = user,
                     serverUrl = serverSettings.currentUrl().trimEnd('/'),
+                    registrationOpen = registrationOpen,
                 )
             }
         }
@@ -59,19 +62,24 @@ class AuthViewModel(
                 AuthUiState(
                     ready = true,
                     serverUrl = serverSettings.currentUrl().trimEnd('/'),
+                    registrationOpen = _state.value.registrationOpen,
                 )
             }
         }
     }
 
     fun onServerChanged() {
-        _state.update {
-            it.copy(
-                user = null,
-                ready = true,
-                error = null,
-                serverUrl = serverSettings.currentUrl().trimEnd('/'),
-            )
+        viewModelScope.launch {
+            val registrationOpen = authRepository.registrationOpen()
+            _state.update {
+                it.copy(
+                    user = null,
+                    ready = true,
+                    error = null,
+                    serverUrl = serverSettings.currentUrl().trimEnd('/'),
+                    registrationOpen = registrationOpen,
+                )
+            }
         }
     }
 

@@ -18,6 +18,9 @@ interface DocsApi {
     @GET("api/v1/auth/csrf")
     suspend fun csrf(): Response<Unit>
 
+    @GET("api/v1/auth/registration")
+    suspend fun registration(): RegistrationStatusDto
+
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: AuthRequest): UserDto
 

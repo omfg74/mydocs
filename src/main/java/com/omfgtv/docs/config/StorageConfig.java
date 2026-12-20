@@ -16,7 +16,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
 @Configuration
-@EnableConfigurationProperties({StorageProperties.class, UploadProperties.class})
+@EnableConfigurationProperties({StorageProperties.class, UploadProperties.class, AuthProperties.class})
 public class StorageConfig {
 
 	@Bean

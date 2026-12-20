@@ -13,13 +13,13 @@ public final class AuthDtos {
 
 	public record RegisterRequest(
 			@NotBlank @Email String email,
-			@NotBlank @Size(min = 8, max = 128) String password
+			@NotBlank @Size(min = 12, max = 128) String password
 	) {
 	}
 
 	public record LoginRequest(
 			@NotBlank @Email String email,
-			@NotBlank String password
+			@NotBlank @Size(max = 128) String password
 	) {
 	}
 
@@ -27,5 +27,8 @@ public final class AuthDtos {
 	}
 
 	public record CsrfResponse(String headerName, String cookieName) {
+	}
+
+	public record RegistrationStatusResponse(boolean open) {
 	}
 }

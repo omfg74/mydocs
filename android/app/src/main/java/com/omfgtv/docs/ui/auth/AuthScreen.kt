@@ -60,8 +60,12 @@ fun AuthScreen(
         ) {
             Text(if (state.busy) "Подождите…" else if (isRegister) "Создать аккаунт" else "Войти")
         }
-        TextButton(onClick = onToggle) {
-            Text(if (isRegister) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться")
+        if (state.registrationOpen) {
+            TextButton(onClick = onToggle) {
+                Text(if (isRegister) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться")
+            }
+        } else {
+            Text("Регистрация закрыта. Войдите существующим аккаунтом.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
             Text("Адрес сервера")

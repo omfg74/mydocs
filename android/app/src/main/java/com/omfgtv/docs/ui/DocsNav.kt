@@ -61,8 +61,8 @@ fun DocsNav(container: AppContainer) {
                     isRegister = register,
                     onEmail = authViewModel::onEmail,
                     onPassword = authViewModel::onPassword,
-                    onSubmit = { if (register) authViewModel.register() else authViewModel.login() },
-                    onToggle = { register = !register },
+                    onSubmit = { if (register && authState.registrationOpen) authViewModel.register() else authViewModel.login() },
+                    onToggle = { if (authState.registrationOpen) register = !register },
                     onSettings = { navController.navigate("settings") },
                 )
             }

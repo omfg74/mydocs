@@ -39,6 +39,11 @@ public class AuthController {
 		return new AuthDtos.CsrfResponse(token.getHeaderName(), "XSRF-TOKEN");
 	}
 
+	@GetMapping("/registration")
+	public AuthDtos.RegistrationStatusResponse registration() {
+		return new AuthDtos.RegistrationStatusResponse(authService.registrationOpen());
+	}
+
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	public AuthDtos.UserResponse register(
