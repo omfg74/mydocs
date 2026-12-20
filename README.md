@@ -57,6 +57,7 @@ docker compose down
 | `MINIO_BUCKET` | Имя приватного bucket, по умолчанию `docs` |
 | `APP_PORT` | Порт на хосте, по умолчанию `8080` |
 | `SESSION_COOKIE_SECURE` | `true`, если приложение доступно по HTTPS |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`, если перед приложением reverse proxy передаёт `X-Forwarded-*`; иначе `none` |
 | `DOCS_REGISTRATION_ENABLED` | `true`, чтобы разрешить регистрацию после первого аккаунта |
 | `APP_BIND` | Адрес публикации порта, по умолчанию `0.0.0.0` |
 | `NPM_REGISTRY` | Реестр npm для сборки образа, по умолчанию `https://registry.npmjs.org` |
@@ -85,11 +86,13 @@ MinIO не публикуется на хост. Клиенты никогда �
 Рекомендации:
 
 - В `.env` поставьте `SESSION_COOKIE_SECURE=true`.
+- Поставьте `SERVER_FORWARD_HEADERS_STRATEGY=framework` только если перед приложением стоит reverse proxy.
 - Не открывайте порты PostgreSQL и MinIO.
 - Ограничьте доступ firewall / VPN, если сервер не только ваш.
 - Смените пароли из `.env.example`.
+- Сразу создайте первый аккаунт: пока пользователей нет, регистрация открыта.
 
-Приложение доверяет стандартным forwarded headers (`X-Forwarded-Proto`, `X-Forwarded-For`) через `server.forward-headers-strategy=framework`.
+По умолчанию приложение не доверяет `X-Forwarded-*`. Эти заголовки учитываются только при `SERVER_FORWARD_HEADERS_STRATEGY=framework`.
 
 ## Android
 

@@ -79,7 +79,7 @@ export function DocumentDetailPage() {
             <article className="file-preview" key={file.id}>
               <h2>{file.originalFilename}</h2>
               {isPdf ? (
-                <iframe title={file.originalFilename} src={url} sandbox="allow-same-origin" />
+                <iframe title={file.originalFilename} src={url} />
               ) : (
                 <img alt={file.originalFilename} src={url} />
               )}

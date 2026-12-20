@@ -2,6 +2,8 @@ package com.omfgtv.docs.storage;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
 
 import org.slf4j.Logger;
@@ -61,6 +63,23 @@ public class MinioStorageService implements StorageService {
 		try {
 			put(key, content.readAllBytes(), contentType);
 		} catch (IOException ex) {
+			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file");
+		}
+	}
+
+	@Override
+	public void put(String key, Path content, String contentType) {
+		try {
+			s3Client.putObject(
+					PutObjectRequest.builder()
+							.bucket(properties.bucket())
+							.key(key)
+							.contentType(contentType)
+							.contentLength(Files.size(content))
+							.build(),
+					RequestBody.fromFile(content));
+		} catch (IOException | RuntimeException ex) {
+			log.error("Failed to store object {}", key, ex);
 			throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file");
 		}
 	}

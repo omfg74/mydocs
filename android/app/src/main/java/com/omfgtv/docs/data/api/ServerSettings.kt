@@ -31,11 +31,15 @@ class ServerSettings(context: Context) {
 
         fun defaultScheme(rawHost: String): String {
             val host = rawHost.substringBefore('/').substringBefore(':').lowercase()
-            val local = host == "localhost" ||
-                host == "10.0.2.2" ||
-                host.endsWith(".local") ||
-                host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))
-            return if (local) "http" else "https"
+            return if (isLocalHost(host)) "http" else "https"
+        }
+
+        fun isLocalHost(host: String): Boolean {
+            val normalized = host.lowercase()
+            return normalized == "localhost" ||
+                normalized == "10.0.2.2" ||
+                normalized.endsWith(".local") ||
+                normalized.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))
         }
 
         fun normalize(raw: String): String {
@@ -49,6 +53,10 @@ class ServerSettings(context: Context) {
             val parsed = value.toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Некорректный адрес сервера")
             require(parsed.host.isNotBlank()) { "Некорректный адрес сервера" }
+            require(parsed.username.isEmpty() && parsed.password.isEmpty()) { "Некорректный адрес сервера" }
+            if (parsed.scheme.equals("http", ignoreCase = true) && !isLocalHost(parsed.host)) {
+                throw IllegalArgumentException("Для внешнего адреса нужен HTTPS")
+            }
             val path = parsed.encodedPath.ifBlank { "/" }
             val withSlash = if (path.endsWith("/")) path else "$path/"
             return parsed.newBuilder().encodedPath(withSlash).build().toString()

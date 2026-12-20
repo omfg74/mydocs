@@ -9,6 +9,7 @@ public record AuthProperties(
 		boolean registrationEnabled,
 		int passwordMinLength,
 		int maxFailedLogins,
+		int maxFailedPerIp,
 		Duration loginWindow
 ) {
 }

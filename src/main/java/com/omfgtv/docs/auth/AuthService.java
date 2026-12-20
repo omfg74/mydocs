@@ -29,6 +29,7 @@ public class AuthService {
 	private final SecurityContextRepository securityContextRepository;
 	private final CsrfTokenRepository csrfTokenRepository;
 	private final RegistrationPolicy registrationPolicy;
+	private final RegistrationLock registrationLock;
 	private final AuthRateLimiter authRateLimiter;
 	private final AuthProperties authProperties;
 
@@ -39,6 +40,7 @@ public class AuthService {
 			SecurityContextRepository securityContextRepository,
 			CsrfTokenRepository csrfTokenRepository,
 			RegistrationPolicy registrationPolicy,
+			RegistrationLock registrationLock,
 			AuthRateLimiter authRateLimiter,
 			AuthProperties authProperties
 	) {
@@ -48,6 +50,7 @@ public class AuthService {
 		this.securityContextRepository = securityContextRepository;
 		this.csrfTokenRepository = csrfTokenRepository;
 		this.registrationPolicy = registrationPolicy;
+		this.registrationLock = registrationLock;
 		this.authRateLimiter = authRateLimiter;
 		this.authProperties = authProperties;
 	}
@@ -62,10 +65,13 @@ public class AuthService {
 			HttpServletRequest httpRequest,
 			HttpServletResponse httpResponse
 	) {
+		String ipKey = ipKey(httpRequest);
 		String rateKey = rateKey(httpRequest, "register");
+		authRateLimiter.check(ipKey, authProperties.maxFailedPerIp());
 		authRateLimiter.check(rateKey);
+		registrationLock.acquire();
 		if (!registrationPolicy.isOpen()) {
-			authRateLimiter.recordFailure(rateKey);
+			recordFailure(ipKey, rateKey);
 			throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Registration is closed");
 		}
 		if (request.password().length() < authProperties.passwordMinLength()) {
@@ -76,14 +82,15 @@ public class AuthService {
 		}
 		String email = request.email().trim().toLowerCase();
 		if (userRepository.existsByEmail(email)) {
-			authRateLimiter.recordFailure(rateKey);
-			throw new ApiException(ErrorCode.CONFLICT, HttpStatus.CONFLICT, "Email is already registered");
+			recordFailure(ipKey, rateKey);
+			throw new ApiException(ErrorCode.CONFLICT, HttpStatus.CONFLICT, "Unable to register");
 		}
 		User user = new User();
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(request.password()));
 		userRepository.save(user);
 		authRateLimiter.reset(rateKey);
+		authRateLimiter.reset(ipKey);
 		return authenticate(email, request.password(), httpRequest, httpResponse);
 	}
 
@@ -93,14 +100,17 @@ public class AuthService {
 			HttpServletResponse httpResponse
 	) {
 		String email = request.email().trim().toLowerCase();
+		String ipKey = ipKey(httpRequest);
 		String rateKey = rateKey(httpRequest, "login:" + email);
+		authRateLimiter.check(ipKey, authProperties.maxFailedPerIp());
 		authRateLimiter.check(rateKey);
 		try {
 			AuthDtos.UserResponse response = authenticate(email, request.password(), httpRequest, httpResponse);
 			authRateLimiter.reset(rateKey);
+			authRateLimiter.reset(ipKey);
 			return response;
 		} catch (AuthenticationException ex) {
-			authRateLimiter.recordFailure(rateKey);
+			recordFailure(ipKey, rateKey);
 			throw ex;
 		}
 	}
@@ -129,8 +139,20 @@ public class AuthService {
 		return new AuthDtos.UserResponse(principal.getId(), principal.getUsername());
 	}
 
+	private void recordFailure(String ipKey, String rateKey) {
+		authRateLimiter.recordFailure(ipKey);
+		authRateLimiter.recordFailure(rateKey);
+	}
+
+	private static String ipKey(HttpServletRequest request) {
+		return "ip:" + clientIp(request);
+	}
+
 	private static String rateKey(HttpServletRequest request, String action) {
-		String ip = request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
-		return action + ":" + ip;
+		return action + ":" + clientIp(request);
+	}
+
+	private static String clientIp(HttpServletRequest request) {
+		return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
 	}
 }

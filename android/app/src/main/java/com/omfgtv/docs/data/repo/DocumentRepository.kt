@@ -42,13 +42,23 @@ class DocumentRepository(
         return item.copy(files = item.files.sortedBy { it.sortOrder })
     }
 
-    suspend fun refresh(query: String = "") {
+    suspend fun refresh() {
         try {
-            val page = api.listDocuments(query.ifBlank { null })
-            val existing = page.content.flatMap { it.files }
+            val remote = buildList {
+                var page = 0
+                while (true) {
+                    val result = api.listDocuments(query = null, page = page, size = 100)
+                    addAll(result.content)
+                    page += 1
+                    if (page >= result.totalPages) {
+                        break
+                    }
+                }
+            }
+            val existing = remote.flatMap { it.files }
                 .mapNotNull { documentDao.getFile(it.id) }
                 .associateBy { it.id }
-            val (documents, files) = DocumentMapper.toEntities(page.content, existing)
+            val (documents, files) = DocumentMapper.toEntities(remote, existing)
             val removed = DocumentMapper.idsToDelete(documentDao.getDocumentIds().toSet(), documents.map { it.id }.toSet())
             documentDao.replaceAll(documents, files)
             removed.forEach(fileStore::deleteDocument)

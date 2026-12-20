@@ -15,7 +15,7 @@ class RegistrationPolicyTest {
 	@Test
 	void opensOnlyForBootstrapOrExplicitFlag() {
 		UserRepository users = mock(UserRepository.class);
-		AuthProperties closed = new AuthProperties(false, 12, 8, Duration.ofMinutes(15));
+		AuthProperties closed = new AuthProperties(false, 12, 8, 24, Duration.ofMinutes(15));
 		RegistrationPolicy policy = new RegistrationPolicy(closed, users);
 
 		when(users.count()).thenReturn(0L);
@@ -25,7 +25,7 @@ class RegistrationPolicyTest {
 		assertThat(policy.isOpen()).isFalse();
 
 		RegistrationPolicy open = new RegistrationPolicy(
-				new AuthProperties(true, 12, 8, Duration.ofMinutes(15)),
+				new AuthProperties(true, 12, 8, 24, Duration.ofMinutes(15)),
 				users);
 		assertThat(open.isOpen()).isTrue();
 	}

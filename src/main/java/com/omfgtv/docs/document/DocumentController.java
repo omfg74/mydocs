@@ -1,6 +1,7 @@
 package com.omfgtv.docs.document;
 
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -66,7 +67,7 @@ public class DocumentController {
 		DocumentFile file = documentService.getFile(CurrentUser.requireId(), id, fileId);
 		InputStream stream = storageService.get(file.getStorageKey());
 		ContentDisposition disposition = ContentDisposition.inline()
-				.filename(file.getOriginalFilename())
+				.filename(file.getOriginalFilename(), StandardCharsets.UTF_8)
 				.build();
 		return ResponseEntity.ok()
 				.contentType(MediaType.parseMediaType(file.getContentType()))
@@ -74,8 +75,15 @@ public class DocumentController {
 				.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
 				.header(HttpHeaders.CACHE_CONTROL, "no-store, private")
 				.header("X-Content-Type-Options", "nosniff")
-				.header("Content-Security-Policy", "default-src 'none'; sandbox")
+				.header("Content-Security-Policy", fileContentSecurityPolicy(file.getContentType()))
 				.body(new InputStreamResource(stream));
+	}
+
+	private static String fileContentSecurityPolicy(String contentType) {
+		if ("application/pdf".equals(contentType)) {
+			return "default-src 'none'; frame-ancestors 'self'";
+		}
+		return "default-src 'none'; sandbox";
 	}
 
 	@DeleteMapping("/{id}")

@@ -1,8 +1,14 @@
 package com.omfgtv.docs.ui.add
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,15 +44,26 @@ fun AddDocumentScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cameraFile = remember { FileStore(context).createCameraFile() }
-    val cameraUri = remember(cameraFile) {
-        FileProvider.getUriForFile(context, "${context.packageName}.files", cameraFile)
-    }
+    val fileStore = remember { FileStore(context) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) onFiles(uris)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) onFiles(listOf(cameraUri))
+        val uri = cameraUri
+        if (success && uri != null) onFiles(listOf(uri))
+    }
+    fun launchCamera() {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.files",
+            fileStore.createCameraFile(),
+        )
+        cameraUri = uri
+        camera.launch(uri)
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera()
     }
 
     Scaffold(
@@ -79,7 +96,14 @@ fun AddDocumentScreen(
             OutlinedButton(onClick = { picker.launch("*/*") }, modifier = Modifier.fillMaxWidth()) {
                 Text("Выбрать файлы")
             }
-            OutlinedButton(onClick = { camera.launch(cameraUri) }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Сфотографировать")
             }
             Text("${state.files.size} файл(ов) выбрано")

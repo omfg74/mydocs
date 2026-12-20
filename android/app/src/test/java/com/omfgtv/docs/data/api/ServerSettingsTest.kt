@@ -18,6 +18,13 @@ class ServerSettingsTest {
     }
 
     @Test
+    fun rejectsPublicHttpUrl() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ServerSettings.normalize("http://docs.example.com")
+        }
+    }
+
+    @Test
     fun rejectsBlankUrl() {
         assertThrows(IllegalArgumentException::class.java) {
             ServerSettings.normalize("   ")

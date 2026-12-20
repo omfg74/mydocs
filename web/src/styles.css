@@ -188,8 +188,16 @@ label {
   max-height: 80vh;
   border: 0;
   border-radius: 12px;
-  background: #000;
   object-fit: contain;
+}
+
+.file-preview img {
+  background: #000;
+}
+
+.file-preview iframe {
+  min-height: 70vh;
+  background: #fff;
 }
 
 .file-names {

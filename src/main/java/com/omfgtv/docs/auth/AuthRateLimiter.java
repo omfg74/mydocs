@@ -33,13 +33,17 @@ public class AuthRateLimiter {
 	}
 
 	public void check(String key) {
+		check(key, authProperties.maxFailedLogins());
+	}
+
+	public void check(String key, int maxFailures) {
 		Deque<Instant> attempts = failures.get(key);
 		if (attempts == null) {
 			return;
 		}
 		synchronized (attempts) {
 			prune(attempts);
-			if (attempts.size() >= authProperties.maxFailedLogins()) {
+			if (attempts.size() >= maxFailures) {
 				throw new ApiException(
 						ErrorCode.TOO_MANY_REQUESTS,
 						HttpStatus.TOO_MANY_REQUESTS,

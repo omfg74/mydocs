@@ -59,7 +59,7 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 		assertThat(alice.get("email").asText()).isEqualTo("alice@example.com");
 		assertThat(me().get("email").asText()).isEqualTo("alice@example.com");
 
-		JsonNode document = createDocument("Passport", "passport.jpg", FileTypeDetectorTest.jpegHeader(), "image/jpeg");
+		JsonNode document = createDocument("Passport", "паспорт.jpg", FileTypeDetectorTest.jpegHeader(), "image/jpeg");
 		UUID documentId = UUID.fromString(document.get("id").asText());
 		UUID fileId = UUID.fromString(document.get("files").get(0).get("id").asText());
 
@@ -72,6 +72,12 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 				HttpResponse.BodyHandlers.ofByteArray());
 		assertThat(file.statusCode()).isEqualTo(200);
 		assertThat(file.body()).startsWith((byte) 0xFF, (byte) 0xD8, (byte) 0xFF);
+		assertThat(file.headers().firstValue("Content-Disposition").orElse(""))
+				.contains("filename*=")
+				.contains("UTF-8");
+		assertThat(file.headers().firstValue("Content-Security-Policy").orElse(""))
+				.contains("sandbox")
+				.doesNotContain("allow-scripts");
 
 		HttpClient bobClient = newClient();
 		csrf(bobClient);
@@ -92,6 +98,8 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 				{"email":"same@example.com","password":"password1234"}
 				""");
 		assertThat(duplicate.statusCode()).isEqualTo(409);
+		assertThat(duplicate.body()).contains("Unable to register");
+		assertThat(duplicate.body()).doesNotContain("already registered");
 
 		HttpClient other = newClient();
 		csrf(other);
@@ -126,7 +134,18 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
 						.string("X-Frame-Options", "SAMEORIGIN"))
 				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-						.exists("Content-Security-Policy"));
+						.exists("Content-Security-Policy"))
+				.andExpect(result -> {
+					long csrfCookies = result.getResponse().getHeaders("Set-Cookie").stream()
+							.filter(value -> value.startsWith("XSRF-TOKEN="))
+							.count();
+					assertThat(csrfCookies).isEqualTo(1);
+				});
+
+		mockMvc.perform(get("/assets/missing.js"))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/actuator/env"))
+				.andExpect(status().is3xxRedirection());
 
 		HttpResponse<String> registration = client.send(
 				HttpRequest.newBuilder(url("/api/v1/auth/registration")).GET().build(),

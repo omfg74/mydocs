@@ -58,10 +58,44 @@ async function ensureCsrf(): Promise<string | null> {
   return readCookie("XSRF-TOKEN");
 }
 
+const ERROR_MESSAGES: Record<string, string> = {
+  "Invalid email or password": "Неверный email или пароль",
+  "Authentication required": "Нужно войти в аккаунт",
+  "Access denied": "Доступ запрещён",
+  "Registration is closed": "Регистрация закрыта",
+  "Email is already registered": "Этот email уже зарегистрирован",
+  "Unable to register": "Не удалось зарегистрироваться",
+  "Too many attempts. Try again later": "Слишком много попыток. Попробуйте позже",
+  "Title is required": "Укажите название",
+  "Title is too long": "Название слишком длинное",
+  "At least one file is required": "Добавьте хотя бы один файл",
+  "Empty files are not allowed": "Пустые файлы загружать нельзя",
+  "File is too large": "Файл слишком большой",
+  "Document not found": "Документ не найден",
+  "File not found": "Файл не найден",
+  "Not found": "Не найдено",
+};
+
+function localizeError(message: string): string {
+  if (ERROR_MESSAGES[message]) {
+    return ERROR_MESSAGES[message];
+  }
+  if (message.startsWith("Unsupported file type")) {
+    return "Этот тип файла не поддерживается. Нужны JPEG, PNG, WebP или PDF";
+  }
+  if (message.startsWith("Too many files")) {
+    return "Слишком много файлов в одном документе";
+  }
+  if (message.startsWith("Password must be at least") || message.startsWith("password size must be")) {
+    return "Пароль должен быть не короче 12 символов";
+  }
+  return message;
+}
+
 async function parseError(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as { code?: string; message?: string };
-    return new ApiError(body.code ?? "ERROR", body.message ?? response.statusText, response.status);
+    return new ApiError(body.code ?? "ERROR", localizeError(body.message ?? response.statusText), response.status);
   } catch {
     return new ApiError("ERROR", response.statusText, response.status);
   }
@@ -111,8 +145,19 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
-  listDocuments: (query = "", page = 0) =>
-    request<DocumentPage>(`/api/v1/documents?q=${encodeURIComponent(query)}&page=${page}&size=50`),
+  listDocuments: async (query = "") => {
+    const first = await request<DocumentPage>(
+      `/api/v1/documents?q=${encodeURIComponent(query)}&page=0&size=100`,
+    );
+    const content = [...first.content];
+    for (let page = 1; page < first.totalPages; page += 1) {
+      const next = await request<DocumentPage>(
+        `/api/v1/documents?q=${encodeURIComponent(query)}&page=${page}&size=100`,
+      );
+      content.push(...next.content);
+    }
+    return { ...first, content, size: content.length };
+  },
   getDocument: (id: string) => request<Document>(`/api/v1/documents/${id}`),
   createDocument: (title: string, files: File[]) => {
     const body = new FormData();

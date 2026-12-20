@@ -55,10 +55,23 @@ export function NewDocumentPage() {
           Файлы
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf,image/*"
-            capture="environment"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             multiple
             onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+          />
+        </label>
+        <label>
+          Сфотографировать
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(event) => {
+              const captured = Array.from(event.target.files ?? []);
+              if (captured.length > 0) {
+                setFiles((current) => [...current, ...captured]);
+              }
+            }}
           />
         </label>
         {files.length > 0 ? (

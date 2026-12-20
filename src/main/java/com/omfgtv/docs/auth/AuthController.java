@@ -3,7 +3,6 @@ package com.omfgtv.docs.auth;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,21 +19,14 @@ import jakarta.validation.Valid;
 public class AuthController {
 
 	private final AuthService authService;
-	private final CsrfTokenRepository csrfTokenRepository;
 	private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-	public AuthController(AuthService authService, CsrfTokenRepository csrfTokenRepository) {
+	public AuthController(AuthService authService) {
 		this.authService = authService;
-		this.csrfTokenRepository = csrfTokenRepository;
 	}
 
 	@GetMapping("/csrf")
-	public AuthDtos.CsrfResponse csrf(HttpServletRequest request, HttpServletResponse response) {
-		CsrfToken token = csrfTokenRepository.loadToken(request);
-		if (token == null) {
-			token = csrfTokenRepository.generateToken(request);
-			csrfTokenRepository.saveToken(token, request, response);
-		}
+	public AuthDtos.CsrfResponse csrf(CsrfToken token) {
 		token.getToken();
 		return new AuthDtos.CsrfResponse(token.getHeaderName(), "XSRF-TOKEN");
 	}

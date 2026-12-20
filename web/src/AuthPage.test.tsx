@@ -33,8 +33,8 @@ describe("AuthPage", () => {
 
 describe("ApiError", () => {
   it("keeps server error details", () => {
-    const error = new ApiError("CONFLICT", "Email is already registered", 409);
+    const error = new ApiError("CONFLICT", "Этот email уже зарегистрирован", 409);
     expect(error.status).toBe(409);
-    expect(error.message).toBe("Email is already registered");
+    expect(error.message).toBe("Этот email уже зарегистрирован");
   });
 });

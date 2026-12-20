@@ -108,11 +108,7 @@ public class DocumentService {
 			for (MultipartFile file : incoming) {
 				PreparedFile item = prepare(userId, documentId, file, order++);
 				prepared.add(item);
-				try {
-					storageService.put(item.storageKey(), Files.readAllBytes(item.tempFile()), item.contentType());
-				} catch (IOException ex) {
-					throw new ApiException(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read uploaded file");
-				}
+				storageService.put(item.storageKey(), item.tempFile(), item.contentType());
 				uploadedKeys.add(item.storageKey());
 			}
 			Document saved = saveDocument(user, documentId, normalizedTitle, prepared);
@@ -143,11 +139,12 @@ public class DocumentService {
 		return documentRepository.save(document);
 	}
 
+	@Transactional
 	public void delete(UUID userId, UUID documentId) {
 		Document document = requireOwned(userId, documentId);
 		List<String> keys = document.getFiles().stream().map(DocumentFile::getStorageKey).toList();
-		storageService.deleteAll(keys);
 		documentRepository.delete(document);
+		storageService.deleteAllQuietly(keys);
 	}
 
 	private PreparedFile prepare(UUID userId, UUID documentId, MultipartFile file, int sortOrder) {
