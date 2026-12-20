@@ -81,7 +81,7 @@ public class DocumentController {
 
 	private static String fileContentSecurityPolicy(String contentType) {
 		if ("application/pdf".equals(contentType)) {
-			return "default-src 'none'; frame-ancestors 'self'";
+			return "frame-ancestors 'self'";
 		}
 		return "default-src 'none'; sandbox";
 	}

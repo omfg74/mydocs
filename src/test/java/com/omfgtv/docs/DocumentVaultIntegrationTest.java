@@ -77,7 +77,8 @@ class DocumentVaultIntegrationTest extends AbstractIntegrationTest {
 				.contains("UTF-8");
 		assertThat(file.headers().firstValue("Content-Security-Policy").orElse(""))
 				.contains("sandbox")
-				.doesNotContain("allow-scripts");
+				.doesNotContain("allow-scripts")
+				.doesNotContain("allow-same-origin");
 
 		HttpClient bobClient = newClient();
 		csrf(bobClient);
